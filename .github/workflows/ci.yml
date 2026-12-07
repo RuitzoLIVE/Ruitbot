@@ -26,3 +26,5 @@ jobs:
         run: npm run check
       - name: Run tests
         run: npm test
+      - name: Build Docker image
+        run: docker build --tag ruitbot:ci .

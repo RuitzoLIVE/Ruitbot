@@ -90,8 +90,18 @@ docker build -t ruitbot .
 docker run --env-file .env -p 3000:3000 ruitbot
 ```
 
-El contenedor corre como usuario no root. Configura secretos fuera de la imagen. GitHub Actions ejecuta las pruebas y la comprobación de sintaxis en cada push y pull request a `main`.
+El Dockerfile usa etapas separadas para dependencias y runtime, instala solo dependencias de producción y ejecuta como usuario no root. `.dockerignore` excluye credenciales, `.git` y dependencias locales. Configura secretos fuera de la imagen. GitHub Actions ejecuta pruebas y sintaxis en push/pull request a `main`.
 
-## Despliegue Git
+## Desplegar en Render
 
-Los cambios de esta actualización se publican en la rama `main` del repositorio origen. La publicación de la aplicación/bot en un proveedor de hosting es independiente: no se inicia aquí.
+El repositorio incluye `render.yaml`, un Blueprint que crea un Background Worker con Docker, sincroniza los comandos slash antes de cada despliegue y despliega desde `main` solo cuando los checks de GitHub Actions pasan.
+
+1. En Render, crea una cuenta y conecta GitHub con acceso a `RuitzoLIVE/Ruitbot`.
+2. En el Dashboard, elige **New → Blueprint**, selecciona `RuitzoLIVE/Ruitbot` y la rama `main`, revisa el servicio `ruitbot` y aplica el Blueprint.
+3. Cuando Render solicite los secretos marcados para sincronización, introduce `DISCORD_TOKEN` y `DISCORD_CLIENT_ID`. No los guardes en el YAML ni en GitHub. Tras crearlo, puedes añadir `DISCORD_GUILD_ID` desde la pestaña **Environment** si quieres registrar primero los comandos solo en un servidor de prueba; si lo omites, se registran globalmente.
+4. Despliega. `preDeployCommand` ejecutará `npm run deploy:commands`; luego el contenedor iniciará con `node src/index.js`. En **Logs**, confirma que aparezca `Ruitbot conectado como ...`.
+5. Invita la aplicación a tu servidor de Discord con los scopes `bot` y `applications.commands` y concede los permisos mínimos que requieran los comandos.
+
+El Blueprint usa el plan mínimo de Background Worker de Render (`0.5c-512mb`). **Los Background Workers no tienen plan gratuito en Render**; este servicio persistente puede generar cargos según precios y uso vigentes. No hace falta dominio público para el bot. Los Web Services gratuitos de Render pueden suspenderse por inactividad y no son una opción fiable para mantener una conexión Gateway continua.
+
+Para aplicar cambios de infraestructura declarados en `render.yaml`, sincroniza el Blueprint desde Render. Los cambios en el código de `main` se despliegan automáticamente después de que el workflow de CI pase.
